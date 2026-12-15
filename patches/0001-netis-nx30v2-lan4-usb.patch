@@ -1,0 +1,99 @@
+diff --git a/target/linux/mediatek/dts/mt7981b-netis-nx30v2.dts b/target/linux/mediatek/dts/mt7981b-netis-nx30v2.dts
+index 1e3a6b5..dd9386e 100644
+--- a/target/linux/mediatek/dts/mt7981b-netis-nx30v2.dts
++++ b/target/linux/mediatek/dts/mt7981b-netis-nx30v2.dts
+@@ -57,23 +57,57 @@
+ 			gpios = <&pio 8 GPIO_ACTIVE_LOW>;
+ 		};
+ 	};
++
++	/* USB VBUS 5V is gated by GPIO23 (same as the official netis NX32U) */
++	usb_vbus: regulator-usb-vbus {
++		compatible = "regulator-fixed";
++		regulator-name = "usb-vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		gpios = <&pio 23 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-boot-on;
++	};
+ };
+ 
+ &switch {
+ 	ports {
++		/* Physical LAN1..LAN4 = switch port0..port3 (verified by a community
++		 * port-by-port test). port4 is an internal PHY without an RJ45 socket;
++		 * it stays defined (not bridged) so mt7530 never gets an IRQ from an
++		 * undefined port. */
+ 		port@0 {
+-			reg = <1>;
++			reg = <0>;
+ 			label = "lan1";
+ 		};
+ 
+ 		port@1 {
+-			reg = <2>;
++			reg = <1>;
+ 			label = "lan2";
+ 		};
+ 
+ 		port@2 {
+-			reg = <3>;
++			reg = <2>;
+ 			label = "lan3";
+ 		};
++
++		port@3 {
++			reg = <3>;
++			label = "lan4";
++		};
++
++		port@4 {
++			reg = <4>;
++			label = "lan5";
++		};
+ 	};
+ };
++
++&usb_phy {
++	status = "okay";
++};
++
++&xhci {
++	vbus-supply = <&usb_vbus>;
++	status = "okay";
++};
+diff --git a/target/linux/mediatek/filogic/base-files/etc/board.d/02_network b/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
+index 01aa9a0..1eccf98 100644
+--- a/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
++++ b/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
+@@ -15,7 +15,6 @@ mediatek_setup_interfaces()
+ 	h3c,magic-nx30-pro|\
+ 	imou,hx21|\
+ 	konka,komi-a31|\
+-	netis,nx30v2|\
+ 	netis,nx31|\
+ 	nokia,ea0326gmp|\
+ 	mercusys,mr80x-v3|\
+@@ -25,6 +24,9 @@ mediatek_setup_interfaces()
+ 	zbtlink,zbt-z8103ax-c)
+ 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" eth1
+ 		;;
++	netis,nx30v2)
++		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" eth1
++		;;
+ 	acelink,ew-7886cax|\
+ 	tplink,eap683-lr)
+ 		ucidef_set_interface_lan "eth0" "dhcp"
+diff --git a/target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh b/target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh
+index 80597ca..d0dc196 100644
+--- a/target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh
++++ b/target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh
+@@ -357,6 +357,7 @@ platform_check_image() {
+ 	nokia,ea0326gmp|\
+ 	netis,eap930-v1|\
+ 	netis,n6-v2|\
++	netis,nx30v2|\
+ 	netis,nx32u|\
+ 	openwrt,one|\
+ 	netcore,n60|\
